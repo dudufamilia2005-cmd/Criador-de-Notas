@@ -5,6 +5,7 @@ let CAT = null;                    // catalogo vindo do servidor
 const selecionadas = new Set();
 let apenasSelecionadas = false;            // filtro: esconder o que ainda não foi selecionado
 const valores = new Map();         // "exigencia|campo" -> texto digitado
+let liberacao = null;              // prova assinada de que a supervisao liberou
 
 const $ = (id) => document.getElementById(id);
 
@@ -100,7 +101,7 @@ async function iniciar() {
     apenasSelecionadas = !apenasSelecionadas;
     desenhaLista();
   });
-  $('gerar').addEventListener('click', gerar);
+  $('gerar').addEventListener('click', () => gerar());
   for (const id of ['especie', 'titulo', 'judicial'])
     $(id).addEventListener('input', pedePrevia);
   $('judicial').addEventListener('change', pedePrevia);
@@ -135,7 +136,13 @@ function desenhaLista() {
     const cx = document.createElement('input');
     cx.type = 'checkbox';
     cx.checked = selecionadas.has(e.id);
-    cx.addEventListener('change', () => {
+    cx.addEventListener('change', async () => {
+      // So a marcacao passa pela trava; desmarcar nunca pede nada.
+      if (cx.checked && e.resolucao_direta) {
+        cx.checked = false;
+        if (!await pedeLiberacao(e.rotulo)) return;
+        cx.checked = true;
+      }
       cx.checked ? selecionadas.add(e.id) : selecionadas.delete(e.id);
       div.classList.toggle('marcado', cx.checked);
       desenhaCampos();
@@ -408,7 +415,80 @@ function avisa(titulo, html, caminho) {
   $('modal').hidden = false;
 }
 
-async function gerar() {
+// Trava da supervisao. Pendencia marcada como 'resolucao_direta' no catalogo
+// pede o aviso antes de entrar na nota - e, na primeira vez, a senha. A prova
+// vem assinada do servidor e vale por pouco tempo; vencida, api/gerar recusa a
+// nota e a tela pede de novo. Barrar so aqui nao bastaria: um F5 contornaria.
+function pedeLiberacao(rotulo) {
+  return new Promise(resolve => {
+    const caixa = $('trava');
+    const passo = $('trava-passo-senha');
+    const campo = $('trava-senha');
+    const erro = $('trava-erro');
+    const seguir = $('trava-seguir');
+    const confirmar = $('trava-confirmar');
+
+    $('trava-qual').textContent = rotulo;
+    passo.hidden = true;
+    confirmar.hidden = true;
+    seguir.hidden = false;
+    campo.value = '';
+    erro.hidden = true;
+    caixa.hidden = false;
+
+    const naTecla = (ev) => {
+      if (ev.key === 'Escape') fecha(false);
+      if (ev.key === 'Enter' && !passo.hidden) confirmar.click();
+    };
+    const fecha = (liberou) => {
+      caixa.hidden = true;
+      document.removeEventListener('keydown', naTecla);
+      resolve(liberou);
+    };
+
+    $('trava-cancelar').onclick = () => fecha(false);
+
+    seguir.onclick = () => {
+      // Liberacao ainda de pe: o supervisor ja digitou a senha nesta sessao, e
+      // repetir nao acrescenta. O aviso continua aparecendo, que e o ponto.
+      if (liberacao) return fecha(true);
+      seguir.hidden = true;
+      confirmar.hidden = false;
+      passo.hidden = false;
+      campo.focus();
+    };
+
+    confirmar.onclick = async () => {
+      erro.hidden = true;
+      confirmar.disabled = true;
+      try {
+        const res = await requisicao('api/liberar', {
+          method: 'POST', body: JSON.stringify({ senha: campo.value }),
+        });
+        if (!res.ok) {
+          erro.textContent = res.erro || 'Senha incorreta.';
+          erro.hidden = false;
+          campo.select();
+          return;
+        }
+        liberacao = res.liberacao;
+        fecha(true);
+      } catch (e) {
+        erro.textContent = e.message;
+        erro.hidden = false;
+      } finally {
+        confirmar.disabled = false;
+      }
+    };
+
+    document.addEventListener('keydown', naTecla);
+  });
+}
+
+// 'repetindo' e conferido com === true de proposito: se o ouvinte do botao
+// voltar a passar gerar() direto, o MouseEvent chega aqui como primeiro
+// argumento e qualquer teste de verdade o daria por repeticao.
+async function gerar(repetindo = false) {
   if (!selecionadas.size) return avisa('Nota vazia', '<p>Selecione ao menos uma pendência.</p>');
   if (!$('titulo').value.trim())
     return avisa('Falta o título', '<p>Informe o título apresentado — ele entra no preâmbulo.</p>');
@@ -424,10 +504,24 @@ async function gerar() {
         titulo: $('titulo').value.trim(),
         protocolo: $('protocolo').value.trim(),
         judicial: $('judicial').checked,
+        liberacao,
         itens,
       }),
     });
-    if (!res.ok) return avisa('Falta preencher', `<p>${escaparHtml(res.erro)}</p>`);
+    if (!res.ok) {
+      // Liberacao vencida enquanto a nota era montada: pede a senha de novo e
+      // tenta outra vez, em vez de obrigar a desmarcar e remarcar a pendencia.
+      if (res.motivo === 'liberacao' && repetindo !== true) {
+        liberacao = null;
+        const quais = CAT.exigencias
+          .filter(e => selecionadas.has(e.id) && e.resolucao_direta)
+          .map(e => e.rotulo).join(', ');
+        if (await pedeLiberacao(quais)) return gerar(true);
+        return;
+      }
+      return avisa(res.motivo === 'liberacao' ? 'Liberação da supervisão' : 'Falta preencher',
+                   `<p>${escaparHtml(res.erro)}</p>`);
+    }
 
     let html;
     if (res.conteudo) {

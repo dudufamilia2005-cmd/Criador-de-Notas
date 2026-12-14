@@ -89,6 +89,32 @@
   </div>
 </div>
 
+<!-- Trava da supervisao: pendencia marcada como 'resolucao_direta' no catalogo
+     nao vira nota sem passar por aqui. Ver notadev/servidor.py. -->
+<div id="trava" class="modal" hidden>
+  <div class="caixa">
+    <h3>Antes de gerar a nota</h3>
+    <div class="trava-aviso">
+      Essa pendência está listada como passível de resolução direta com cliente.
+      Visando a melhor experiência do usuário, certifique-se de primeiro tentar
+      entrar em contato com o requerente.
+    </div>
+    <p class="trava-qual" id="trava-qual"></p>
+
+    <div class="campo trava-senha" id="trava-passo-senha" hidden>
+      <label for="trava-senha">Senha da supervisão</label>
+      <input type="password" id="trava-senha" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <div class="trava-erro" id="trava-erro" hidden></div>
+    </div>
+
+    <div class="acoes">
+      <button id="trava-cancelar" class="secundario" type="button">Vou entrar em contato</button>
+      <button id="trava-seguir" class="primario" type="button">Tentado sem êxito, seguir com a nota</button>
+      <button id="trava-confirmar" class="primario" type="button" hidden>Liberar</button>
+    </div>
+  </div>
+</div>
+
 <script src="app.js"></script>
 </body>
 </html>

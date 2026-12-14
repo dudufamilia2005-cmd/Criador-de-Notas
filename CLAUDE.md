@@ -89,8 +89,7 @@ Para achar o artigo pertinente a uma exigência nova, lendo a lei:
   próprio instrumento ("passa a vigorar com as seguintes alterações", "entra em
   vigor"). **Cadastrá-lo duplicaria cada regra** e abriria a porta para citar a
   redação de junho/2025 de um artigo que provimento posterior já mudou.
-  `extrai_texto.py` percorre `dados
-ormas.json`, então PDF não cadastrado é
+  `extrai_texto.py` percorre `dados\normas.json`, então PDF não cadastrado é
   simplesmente ignorado — o arquivo fica como procedência, sem efeito.
 - `.cache-texto\` — texto extraído dos PDFs. Artefato gerado, descartável.
 - `dados/artigos.json` — o índice das leis. Também é gerado, mas **é
@@ -197,6 +196,26 @@ ormas.json`, então PDF não cadastrado é
    justificado com entrelinhas 1,5. São camadas visuais distintas, e é o que
    dá à nota a cara que ela tem hoje.
 
+8. **A trava da supervisão vale no servidor, não na tela.** Pendência marcada
+   com `"resolucao_direta": true` no catálogo abre um aviso antes de entrar na
+   nota — "tente primeiro falar com o requerente" — e, para seguir, pede a senha
+   da supervisão. `api/liberar` confere a senha e devolve uma prova **assinada
+   com HMAC e validade de 20 minutos**; `api/gerar` recusa a nota sem ela. Barrar
+   apenas no JavaScript seria contornável com um F5, e a supervisão não teria
+   como confiar na trava.
+
+   A prova é assinada em vez de guardada em memória porque no Vercel cada
+   requisição pode cair em um processo diferente: um token na memória do processo
+   que conferiu a senha não existiria no que gera a nota.
+
+   **A senha de produção vai em `SENHA_SUPERVISAO`** — no painel do Vercel e no
+   ambiente da serventia. O `"1234"` do código é padrão de teste, e **o
+   repositório é público**: senha real nunca entra no código.
+
+   O propósito é de processo, não de segurança. Quem tem a senha passa, e ela é
+   compartilhada entre supervisores. Serve para que não saia nota devolutiva por
+   coisa que um telefonema resolveria — não para deter quem queira burlar.
+
 ## Formatação da nota
 
 Papel A4 21,59 × 27,94 cm; margens 2,54 sup/inf e 3,32 esq/dir. Sem cabeçalho
@@ -240,7 +259,7 @@ Fundamentação: Arial 9, recuo esquerdo 3,75–4,00 cm, entrelinhas 1,0.
   já feitas. É migração, não ajuste. Ver invariante 1-F.
 - Provimento CNJ 161/2024: o PDF não tem texto extraível — traz só índices de
   glifos. Precisa de OCR ou de outra cópia. Nenhuma exigência o usa hoje.
-- Nenhuma das 65 exigências foi revisada por registrador: todas saem com aviso.
+- Nenhuma das 76 exigências foi revisada por registrador: todas saem com aviso.
 - `notadev/tela.py` é a interface antiga, em Tkinter, mantida até a nova ser
   aprovada. Quem roda pelo `.bat` é `notadev/servidor.py`, servida no navegador.
 - Não definido ainda: se a nota é impressa em papel timbrado ou se o sistema

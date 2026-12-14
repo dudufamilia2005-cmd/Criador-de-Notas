@@ -1697,7 +1697,8 @@
      "norma": "CNPFE-GO",
      "artigo": "Art. 914"
     }
-   ]
+   ],
+   "resolucao_direta": true
   },
   {
    "id": "reserva-legal-insuficiente",

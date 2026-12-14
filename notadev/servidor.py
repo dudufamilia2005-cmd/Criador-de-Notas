@@ -10,6 +10,8 @@ Escuta so em 127.0.0.1, em porta sorteada pelo sistema: nada fica exposto na
 rede do cartorio.
 """
 import base64
+import hashlib
+import hmac
 import json
 import os
 import re
@@ -17,6 +19,7 @@ import unicodedata
 import subprocess
 import tempfile
 import threading
+import time
 import urllib.parse
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -33,6 +36,49 @@ WEB = BASE / "public"
 SOMENTE_LEITURA = bool(os.environ.get("VERCEL"))
 MOLDE = BASE / "modelo" / "molde-nota.docx"
 SAIDA = BASE / "saida"
+
+# --------------------------------------------------- liberacao da supervisao
+# Pendencia marcada com 'resolucao_direta' no catalogo nao vira nota sem que um
+# supervisor libere. O proposito e de processo, nao de seguranca: evitar que
+# saia nota devolutiva por coisa que um telefonema resolveria. Por isso a senha
+# e curta e compartilhada - quem a tem, passa.
+#
+# A conferencia e AQUI, no servidor, e nao so na tela: 'api/gerar' recusa a nota
+# sem liberacao valida. Barrar apenas no JavaScript seria contornavel com um
+# F5, e a supervisao nao teria como confiar na trava.
+#
+# ATENCAO: o repositorio e publico. A senha de producao vai na variavel de
+# ambiente SENHA_SUPERVISAO - no painel do Vercel e no ambiente da serventia.
+# O "1234" abaixo e so para teste, e vale enquanto a variavel nao existir.
+SENHA_SUPERVISAO = os.environ.get("SENHA_SUPERVISAO", "1234")
+VALIDADE_LIBERACAO = 20 * 60          # segundos: o tempo de montar a nota
+
+
+def _assina(validade):
+    msg = str(validade).encode()
+    return hmac.new(SENHA_SUPERVISAO.encode(), msg, hashlib.sha256).hexdigest()
+
+
+def gera_liberacao():
+    """Prova de que um supervisor digitou a senha, com hora de vencimento.
+
+    Assinada, e nao guardada em memoria: no Vercel cada requisicao pode cair em
+    um processo diferente, e um token guardado na memoria do processo que
+    conferiu a senha nao existiria no que gera a nota.
+    """
+    validade = int(time.time()) + VALIDADE_LIBERACAO
+    return f"{validade}.{_assina(validade)}"
+
+
+def liberacao_valida(token):
+    try:
+        validade, assinatura = str(token).split(".", 1)
+        validade = int(validade)
+    except (ValueError, AttributeError):
+        return False
+    if validade < time.time():
+        return False
+    return hmac.compare_digest(assinatura, _assina(validade))
 
 def sem_acento(t):
     return "".join(c for c in unicodedata.normalize("NFD", t)
@@ -61,6 +107,9 @@ def catalogo_para_tela(r):
                         # exemplo geral nao cabe no contexto desta exigencia
                         "exemplos": e.get("exemplos", {}),
                         "revisado": bool(e.get("revisado")),
+                        # pendencia que a supervisao pede para tentar resolver
+                        # com o cliente antes de virar nota
+                        "resolucao_direta": bool(e.get("resolucao_direta")),
                         "impossibilidade": bool(e.get("impossibilidade")),
                         "precedentes": len(e.get("precedentes", [])),
                         "fundamentos": len(e.get("fundamentos", []))}
@@ -296,6 +345,15 @@ class Manipulador(BaseHTTPRequestHandler):
             except (ValueError, KeyError) as erro:
                 return self._envia({"html": "", "erro": str(erro)})
 
+        if self.path.strip("/") == "api/liberar":
+            if liberacao_valida(dados.get("liberacao")):
+                return self._envia({"ok": True, "liberacao": dados["liberacao"]})
+            # compare_digest para a resposta nao variar com o quanto a senha
+            # digitada se parece com a certa
+            if hmac.compare_digest(str(dados.get("senha", "")), SENHA_SUPERVISAO):
+                return self._envia({"ok": True, "liberacao": gera_liberacao()})
+            return self._envia({"ok": False, "erro": "Senha incorreta."})
+
         if self.path.strip("/") == "api/revisar":
             if SOMENTE_LEITURA:
                 return self._envia({"ok": False, "erro":
@@ -308,6 +366,19 @@ class Manipulador(BaseHTTPRequestHandler):
             return self._envia({"erro": "rota desconhecida"}, codigo=404)
 
         itens = [Item(i["exigencia"], i.get("valores", {})) for i in dados["itens"]]
+
+        # A trava vale aqui, e nao so na tela: sem liberacao valida a nota nao
+        # sai, nem chamando a rota direto.
+        presas = [i.exigencia for i in itens
+                  if self.redator.cat.exigencias.get(i.exigencia, {}).get("resolucao_direta")]
+        if presas and not liberacao_valida(dados.get("liberacao")):
+            rotulos = ", ".join(self.redator.cat.exigencias[x]["rotulo"] for x in presas)
+            # 'motivo' deixa a tela distinguir isto de falta de preenchimento:
+            # aqui ela reabre a caixa e pede a senha, em vez de so avisar.
+            return self._envia({"ok": False, "motivo": "liberacao", "presas": presas,
+                                "erro": f"Esta nota depende de liberação da supervisão: "
+                                        f"{rotulos}."})
+
         try:
             blocos = self.redator.redige(dados["especie"], dados["titulo"], itens,
                                          judicial=dados.get("judicial", False))
