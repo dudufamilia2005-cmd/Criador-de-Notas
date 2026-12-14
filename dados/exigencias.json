@@ -386,6 +386,10 @@
     "a filiação"
    ],
    "multiplos": true
+  },
+  "dado_incorreto": {
+   "rotulo": "Dado incorreto",
+   "exemplo": "o número da matrícula"
   }
  },
  "exigencias": [
@@ -2345,6 +2349,29 @@
      "partes": [
       "§ 1º"
      ]
+    }
+   ]
+  },
+  {
+   "id": "requerimento-dado-incorreto",
+   "rotulo": "Requerimento com dado incorreto",
+   "assunto": "requerimento",
+   "revisado": false,
+   "campos": [
+    "tipo_requerimento",
+    "dado_incorreto"
+   ],
+   "defeito": "Verifica-se que o requerimento {tipo_requerimento} traz dado incorreto: {dado_incorreto}. O requerimento é o que delimita o ato pedido, e dado incorreto nele não se corrige de ofício.",
+   "providencia": "a apresentação de novo requerimento, com o dado corrigido, {assinatura}",
+   "fecho": "fecho",
+   "fundamentos": [
+    {
+     "norma": "CNPFE-GO",
+     "artigo": "Art. 917"
+    },
+    {
+     "norma": "CNPFE-GO",
+     "artigo": "Art. 914"
     }
    ]
   }

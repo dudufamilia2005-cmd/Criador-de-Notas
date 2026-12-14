@@ -70,7 +70,17 @@ async function requisicao(caminho, opcoes = {}) {
     headers.set('Content-Type', 'application/json');
   }
 
-  const resposta = await fetch(caminho, {...opcoes, headers});
+  // O fetch so rejeita quando a requisicao nao chega: servidor fechado, porta
+  // trocada, rede fora. O navegador chama isso de "Failed to fetch", que nao
+  // diz nada a quem esta no balcao - e a causa quase sempre e a janela da
+  // ferramenta ter sido fechada.
+  let resposta;
+  try {
+    resposta = await fetch(caminho, {...opcoes, headers});
+  } catch (_erro) {
+    throw new Error('Não foi possível falar com o servidor da nota. Verifique se a '
+                  + 'janela "Nota devolutiva" continua aberta e tente de novo.');
+  }
   const texto = await resposta.text();
   let dados = {};
   try {
