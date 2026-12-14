@@ -8,6 +8,7 @@ const $ = (id) => document.getElementById(id);
 let CAT = null;
 let liberacao = null;            // prova assinada, devolvida por api/liberar
 let apenasMarcadas = false;
+let somenteLeitura = false;   // site publicado: consulta, sem gravar
 
 async function requisicao(caminho, opcoes = {}) {
   const headers = new Headers(opcoes.headers || {});
@@ -37,6 +38,24 @@ async function requisicao(caminho, opcoes = {}) {
 }
 
 // ------------------------------------------------------------------ a porta
+
+// O modo e descoberto antes da senha: no site publicado o disco e somente
+// leitura e a marcacao nao grava (invariante 7-A). Dizer isso de saida evita o
+// clique que so falha depois - era o que acontecia.
+async function descobreModo() {
+  try {
+    const cat = await requisicao('api/catalogo');
+    if (!cat.somente_leitura) return;
+    somenteLeitura = true;
+    for (const id of ['porta-so-leitura', 'painel-so-leitura']) {
+      const el = $(id);
+      if (el) el.hidden = false;
+    }
+    $('entrar').textContent = 'Entrar para consultar';
+  } catch (_erro) {
+    // sem rede o aviso nao aparece; a senha dira o que houve
+  }
+}
 
 async function entrar() {
   const erro = $('porta-erro');
@@ -108,7 +127,13 @@ function desenha() {
     const cx = document.createElement('input');
     cx.type = 'checkbox';
     cx.checked = !!e.resolucao_direta;
-    cx.addEventListener('change', () => alterna(e, cx, item));
+    if (somenteLeitura) {
+      cx.disabled = true;
+      item.title = 'Neste endereço a marcação é só consulta.';
+      item.style.cursor = 'default';
+    } else {
+      cx.addEventListener('change', () => alterna(e, cx, item));
+    }
 
     const texto = document.createElement('div');
     const nome = document.createElement('div');
@@ -118,19 +143,28 @@ function desenha() {
 
     const meta = document.createElement('div');
     meta.className = 'meta';
-    if (e.resolucao_direta) {
-      const p = document.createElement('span');
-      p.className = 'pilula';
-      p.textContent = 'pede contato antes';
-      meta.append(p);
-    }
     const aviso = document.createElement('span');
     aviso.className = 'aviso-item';
     meta.append(aviso);
     texto.append(meta);
 
     item.append(cx, texto);
+    pilula(item, e.resolucao_direta);
     lista.append(item);
+  }
+}
+
+// A pilula entra e sai sozinha, sem refazer o item: ver o porque em alterna().
+function pilula(item, mostrar) {
+  const meta = item.querySelector('.meta');
+  const atual = meta.querySelector('.pilula');
+  if (mostrar && !atual) {
+    const p = document.createElement('span');
+    p.className = 'pilula';
+    p.textContent = 'pede contato antes';
+    meta.prepend(p);
+  } else if (!mostrar && atual) {
+    atual.remove();
   }
 }
 
@@ -151,8 +185,12 @@ async function alterna(e, cx, item) {
     }
     e.resolucao_direta = querida;
     item.classList.toggle('marcado', querida);
+    pilula(item, querida);
+    // So redesenha quando o item precisa SAIR da lista. Refazer os 77 a cada
+    // clique perdia a posicao da rolagem e trocava os elementos sob o cursor -
+    // quem marcasse duas seguidas clicaria no lugar errado.
     if (apenasMarcadas && !querida) return desenha();
-    desenha();
+    contar();
   } catch (erro) {
     cx.checked = !querida;
     aviso.textContent = erro.message;
@@ -171,3 +209,4 @@ $('apenas-marcadas').addEventListener('click', () => {
   desenha();
 });
 $('senha').focus();
+descobreModo();
