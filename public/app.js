@@ -98,6 +98,18 @@ async function requisicao(caminho, opcoes = {}) {
 async function iniciar() {
   CAT = await requisicao('api/catalogo');
 
+  // No site publicado o catalogo nao e gravavel, e a tela da supervisao guarda
+  // a marcacao na aba (sessionStorage). Ler aqui faz a trava valer de ponta a
+  // ponta pelo link: marca la, aparece aqui. No cartorio isto nao roda - o
+  // arquivo ja vem com a marcacao e e ele quem manda.
+  if (CAT.somente_leitura) {
+    let marcas = {};
+    try { marcas = JSON.parse(sessionStorage.getItem('tratativa-demo') || '{}'); } catch (_e) {}
+    for (const e of CAT.exigencias) {
+      if (e.id in marcas) e.resolucao_direta = marcas[e.id];
+    }
+  }
+
   for (const e of CAT.especies) {
     const o = document.createElement('option');
     o.value = e.id; o.textContent = e.rotulo;

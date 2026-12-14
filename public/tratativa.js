@@ -45,15 +45,9 @@ async function requisicao(caminho, opcoes = {}) {
 async function descobreModo() {
   try {
     const cat = await requisicao('api/catalogo');
-    if (!cat.somente_leitura) return;
-    somenteLeitura = true;
-    for (const id of ['porta-so-leitura', 'painel-so-leitura']) {
-      const el = $(id);
-      if (el) el.hidden = false;
-    }
-    $('entrar').textContent = 'Entrar para consultar';
+    somenteLeitura = !!cat.somente_leitura;
   } catch (_erro) {
-    // sem rede o aviso nao aparece; a senha dira o que houve
+    // sem rede, a senha dira o que houve
   }
 }
 
@@ -73,6 +67,7 @@ async function entrar() {
     }
     liberacao = res.liberacao;
     CAT = await requisicao('api/catalogo');
+    if (somenteLeitura) aplicaMarcasDaAba(CAT);
     $('porta').hidden = true;
     $('painel').hidden = false;
     desenha();
@@ -127,13 +122,7 @@ function desenha() {
     const cx = document.createElement('input');
     cx.type = 'checkbox';
     cx.checked = !!e.resolucao_direta;
-    if (somenteLeitura) {
-      cx.disabled = true;
-      item.title = 'Neste endereço a marcação é só consulta.';
-      item.style.cursor = 'default';
-    } else {
-      cx.addEventListener('change', () => alterna(e, cx, item));
-    }
+    cx.addEventListener('change', () => alterna(e, cx, item));
 
     const texto = document.createElement('div');
     const nome = document.createElement('div');
@@ -168,10 +157,41 @@ function pilula(item, mostrar) {
   }
 }
 
+// No site publicado o catalogo nao e gravavel, entao a marcacao vive na aba, em
+// sessionStorage: a tela da nota le de la e a trava funciona de ponta a ponta,
+// o que permite demonstrar o fluxo inteiro pelo link. Fechou a aba, volta ao que
+// o arquivo diz. No cartorio isto nao roda - la quem manda e o arquivo.
+const CHAVE_DEMO = 'tratativa-demo';
+
+function aplicaMarcasDaAba(cat) {
+  let marcas = {};
+  try { marcas = JSON.parse(sessionStorage.getItem(CHAVE_DEMO) || '{}'); } catch (_e) { return; }
+  for (const e of cat.exigencias) {
+    if (e.id in marcas) e.resolucao_direta = marcas[e.id];
+  }
+}
+
+function guardaNaAba(id, marcada) {
+  let marcas = {};
+  try { marcas = JSON.parse(sessionStorage.getItem(CHAVE_DEMO) || '{}'); } catch (_e) {}
+  marcas[id] = marcada;
+  try { sessionStorage.setItem(CHAVE_DEMO, JSON.stringify(marcas)); } catch (_e) {}
+}
+
 async function alterna(e, cx, item) {
   const querida = cx.checked;
   const aviso = item.querySelector('.aviso-item');
   aviso.textContent = '';
+
+  if (somenteLeitura) {
+    guardaNaAba(e.id, querida);
+    e.resolucao_direta = querida;
+    item.classList.toggle('marcado', querida);
+    pilula(item, querida);
+    if (apenasMarcadas && !querida) return desenha();
+    return contar();
+  }
+
   cx.disabled = true;
   try {
     const res = await requisicao('api/tratativa', {
