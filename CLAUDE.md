@@ -216,6 +216,17 @@ Para achar o artigo pertinente a uma exigência nova, lendo a lei:
    compartilhada entre supervisores. Serve para que não saia nota devolutiva por
    coisa que um telefonema resolveria — não para deter quem queira burlar.
 
+   **Quem marca é a supervisão, em `tratativa.html`** — a mesma senha abre a
+   tela, e `api/tratativa` grava `resolucao_direta` no catálogo exigindo a
+   liberação de novo, para a marcação não poder ser feita pela API sem senha.
+   Desmarcar **apaga a chave** em vez de gravar `false` (`omitir_falso` em
+   `grava_marca`): marcar e desmarcar algumas deixaria as 77 com uma linha morta
+   cada, e o catálogo é lido por gente, o diff do git também.
+
+   No Vercel a tela abre e a senha funciona, mas gravar é recusado — disco
+   somente leitura, como na tela de revisão (invariante 7-A). A marcação é feita
+   na instalação do cartório e chega ao site pelo commit.
+
 ## Formatação da nota
 
 Papel A4 21,59 × 27,94 cm; margens 2,54 sup/inf e 3,32 esq/dir. Sem cabeçalho
@@ -259,7 +270,7 @@ Fundamentação: Arial 9, recuo esquerdo 3,75–4,00 cm, entrelinhas 1,0.
   já feitas. É migração, não ajuste. Ver invariante 1-F.
 - Provimento CNJ 161/2024: o PDF não tem texto extraível — traz só índices de
   glifos. Precisa de OCR ou de outra cópia. Nenhuma exigência o usa hoje.
-- Nenhuma das 76 exigências foi revisada por registrador: todas saem com aviso.
+- Nenhuma das 77 exigências foi revisada por registrador: todas saem com aviso.
 - `notadev/tela.py` é a interface antiga, em Tkinter, mantida até a nova ser
   aprovada. Quem roda pelo `.bat` é `notadev/servidor.py`, servida no navegador.
 - Não definido ainda: se a nota é impressa em papel timbrado ou se o sistema

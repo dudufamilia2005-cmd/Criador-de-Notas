@@ -418,3 +418,27 @@ button:disabled { opacity: .5; cursor: default; filter: none; }
   color: var(--erro);
 }
 .trava-erro[hidden] { display: none; }
+
+/* ------------------------------------------- tela da tratativa pessoal
+
+   Decide em quais pendências a ferramenta pede contato com o requerente antes
+   da nota. A lista só aparece depois da senha; a gravação é conferida de novo
+   no servidor (invariante 8). */
+.porta { max-width: 520px; margin: 0 auto; padding: 22px 24px; }
+.porta h2 { margin: 0 0 6px; font-size: 15px; }
+.porta .explica { margin: 0 0 16px; }
+.porta-linha { display: flex; gap: 8px; align-items: center; }
+.porta-linha input { flex: 1; min-width: 0; }
+
+.cabeca-tratativa {
+  display: flex; align-items: center; gap: 10px;
+  margin: 0 0 10px; justify-content: flex-end;
+}
+.cabeca-tratativa .busca { width: 240px; }
+
+.lista-tratativa {
+  background: var(--superficie); border: 1px solid var(--borda);
+  border-radius: var(--raio); box-shadow: var(--sombra);
+  padding: 8px; max-height: 60vh; overflow-y: auto;
+}
+.aviso-item { color: var(--erro); font-size: 11.5px; }

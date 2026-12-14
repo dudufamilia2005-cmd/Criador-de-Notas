@@ -266,20 +266,40 @@ def previa(r, dados):
     return {"html": "".join(partes), "faltando": sorted(set(faltando))}
 
 
-def marca_revisado(redator, eid, revisado):
-    """Grava a validacao no catalogo e recarrega o que esta em memoria."""
+def grava_marca(redator, eid, chave, valor, omitir_falso=False):
+    """Grava uma marca booleana da exigencia e recarrega o que esta em memoria.
+
+    Duas telas escrevem aqui: a de revisao, em 'revisado', e a de tratativa
+    pessoal, em 'resolucao_direta'. O arquivo e reescrito inteiro, e nao so a
+    chave, porque e ele a fonte do catalogo - o objeto em memoria e copia.
+
+    'omitir_falso' apaga a chave em vez de gravar false. 'revisado' existe em
+    toda exigencia e fica; 'resolucao_direta' e excecao, e marcar e desmarcar
+    algumas deixaria as 77 com uma linha morta cada - o catalogo e lido por
+    gente, e o diff do git tambem.
+    """
     p = BASE / "dados" / "exigencias.json"
     d = json.loads(p.read_text(encoding="utf-8"))
     achou = False
     for e in d["exigencias"]:
         if e["id"] == eid:
-            e["revisado"] = bool(revisado)
+            if omitir_falso and not valor:
+                e.pop(chave, None)
+            else:
+                e[chave] = bool(valor)
             achou = True
     if not achou:
         return False
     p.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
-    redator.cat.exigencias[eid]["revisado"] = bool(revisado)
+    if omitir_falso and not valor:
+        redator.cat.exigencias[eid].pop(chave, None)
+    else:
+        redator.cat.exigencias[eid][chave] = bool(valor)
     return True
+
+
+def marca_revisado(redator, eid, revisado):
+    return grava_marca(redator, eid, "revisado", revisado)
 
 
 def nome_arquivo(protocolo, especie):
@@ -353,6 +373,19 @@ class Manipulador(BaseHTTPRequestHandler):
             if hmac.compare_digest(str(dados.get("senha", "")), SENHA_SUPERVISAO):
                 return self._envia({"ok": True, "liberacao": gera_liberacao()})
             return self._envia({"ok": False, "erro": "Senha incorreta."})
+
+        if self.path.strip("/") == "api/tratativa":
+            if not liberacao_valida(dados.get("liberacao")):
+                return self._envia({"ok": False, "erro":
+                                    "Sessão da supervisão expirada. Informe a senha de novo."})
+            if SOMENTE_LEITURA:
+                return self._envia({"ok": False, "erro":
+                                    "a marcação grava no catálogo e só funciona na "
+                                    "instalação do cartório, onde o arquivo é gravável"})
+            ok = grava_marca(self.redator, dados.get("id"), "resolucao_direta",
+                             dados.get("marcada"), omitir_falso=True)
+            return self._envia({"ok": ok} if ok else
+                               {"ok": False, "erro": "pendência não encontrada"})
 
         if self.path.strip("/") == "api/revisar":
             if SOMENTE_LEITURA:

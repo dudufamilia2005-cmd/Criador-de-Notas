@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tratativa pessoal</title>
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+
+<header class="topo">
+  <div class="marca">
+    <div class="selo">1º</div>
+    <div>
+      <h1>Tratativa pessoal</h1>
+      <p>Quais pendências pedem contato com o requerente antes da nota</p>
+    </div>
+  </div>
+  <div class="acoes-topo">
+    <span class="contagem" id="contagem"></span>
+    <a class="secundario botao-link" href="revisar.html">Revisar fundamentação</a>
+    <a class="secundario botao-link" href="index.html">Voltar à nota</a>
+  </div>
+</header>
+
+<main class="revisao">
+
+  <!-- Porta: a lista só aparece depois da senha. A marcação em si é conferida
+       de novo no servidor, que recusa gravar sem liberação válida. -->
+  <section id="porta" class="cartao porta">
+    <h2>Senha da supervisão</h2>
+    <p class="explica">
+      Esta tela decide em quais pendências a ferramenta vai pedir que se tente
+      primeiro o contato com o requerente. Só a supervisão marca.
+    </p>
+    <div class="porta-linha">
+      <input type="password" id="senha" autocomplete="off" autocapitalize="off"
+             spellcheck="false" placeholder="Senha">
+      <button id="entrar" class="primario" type="button">Entrar</button>
+    </div>
+    <div class="trava-erro" id="porta-erro" hidden></div>
+  </section>
+
+  <section id="painel" hidden>
+    <p class="explica">
+      A pendência marcada aqui passa a abrir um aviso antes de entrar na nota —
+      <em>tente primeiro falar com o requerente</em> — e só segue com a senha da
+      supervisão. Desmarcar devolve a pendência ao uso normal.
+    </p>
+    <div class="cabeca-tratativa">
+      <input id="filtro" class="busca" placeholder="Filtrar pendências…" autocomplete="off">
+      <button id="apenas-marcadas" class="alternador" type="button" aria-pressed="false"
+              title="Mostrar apenas as pendências já marcadas">Apenas marcadas</button>
+    </div>
+    <div id="lista" class="lista-tratativa"></div>
+  </section>
+
+</main>
+
+<script src="tratativa.js"></script>
+</body>
+</html>
